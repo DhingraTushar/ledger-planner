@@ -20,34 +20,60 @@ export const isConnected = () => !!(token && calendarId);
 // Linked earlier on this device but the sign-in token is gone (page reloaded): needs one click to resume.
 export const needsReconnect = () => !!calendarId && !token;
 
+const loading = {};
 function loadScript(src) {
-  return new Promise((resolve, reject) => {
-    if (document.querySelector(`script[src="${src}"]`)) return resolve();
+  if (loading[src]) return loading[src];
+  return (loading[src] = new Promise((resolve, reject) => {
+    if (window.google?.accounts?.oauth2) return resolve();
     const s = document.createElement('script');
-    s.src = src; s.async = true; s.onload = resolve; s.onerror = () => reject(new Error('script'));
+    s.src = src; s.async = true; s.onload = resolve; s.onerror = () => { delete loading[src]; reject(new Error("Couldn't load Google sign-in. Check your internet connection.")); };
     document.head.appendChild(s);
-  });
+  }));
 }
+const GSI = 'https://accounts.google.com/gsi/client';
+let readyFor = null; // client id the token client was built for
+let pending = null; // { resolve } for the sign-in currently in progress
+
+// Load Google's sign-in library ahead of time. Browsers only allow the sign-in popup when it
+// opens directly from a click, so it must not have to wait for a download at that moment.
+export async function preload(clientId) {
+  if (!clientId) return;
+  await loadScript(GSI);
+  for (let i = 0; i < 20 && !window.google?.accounts?.oauth2; i++) await new Promise((r) => setTimeout(r, 100));
+  if (!window.google?.accounts?.oauth2) throw new Error("Google's sign-in library didn't load.");
+  if (readyFor === clientId && tokenClient) return;
+  tokenClient = window.google.accounts.oauth2.initTokenClient({
+    client_id: clientId,
+    scope: SCOPE,
+    callback: (r) => { const p = pending; pending = null; if (r.error) return p?.resolve({ ok: false, error: r.error_description || r.error }); token = r.access_token; p?.resolve({ ok: true }); },
+    error_callback: (e) => { const p = pending; pending = null; p?.resolve({ ok: false, error: e?.type === 'popup_failed_to_open' ? 'The Google sign-in window was blocked. Allow pop-ups for this site and try again.' : e?.type === 'popup_closed' ? 'The Google sign-in window was closed before finishing.' : (e?.message || 'Sign-in failed.') }); },
+  });
+  readyFor = clientId;
+}
+export const isReady = (clientId) => !!tokenClient && readyFor === clientId;
+
+// Must be called synchronously from a click handler when interactive (silent = false).
 function requestToken(silent) {
   return new Promise((resolve) => {
-    if (!tokenClient) return resolve(false);
-    tokenClient.callback = (r) => { if (r.error) return resolve(false); token = r.access_token; resolve(true); };
-    try { tokenClient.requestAccessToken(silent ? { prompt: '' } : {}); } catch { resolve(false); }
+    if (!tokenClient) return resolve({ ok: false, error: 'Google sign-in is not ready yet. Try again in a moment.' });
+    pending = { resolve };
+    try { tokenClient.requestAccessToken(silent ? { prompt: '' } : {}); } catch (e) { pending = null; resolve({ ok: false, error: e.message }); }
+    // A popup that never reports back (e.g. blocked without an error) shouldn't hang forever.
+    setTimeout(() => { if (pending?.resolve === resolve) { pending = null; resolve({ ok: false, error: 'No response from Google. If a pop-up was blocked, allow pop-ups for this site and try again.' }); } }, 180000);
   });
 }
 async function call(path, options = {}) {
   const go = () => fetch(path.startsWith('http') ? path : API + path, { ...options, headers: { 'Content-Type': 'application/json', ...(options.headers || {}), Authorization: `Bearer ${token}` } });
   let res = await go();
-  if (res.status === 401 && (await requestToken(true))) res = await go();
+  if (res.status === 401 && (await requestToken(true)).ok) res = await go();
   return res;
 }
 
 export async function connect(clientId) {
-  try { await loadScript('https://accounts.google.com/gsi/client'); } catch { throw new Error("Couldn't load Google sign-in. Check your internet connection."); }
-  await new Promise((r) => setTimeout(r, 150));
-  if (!window.google?.accounts) throw new Error("Google's sign-in library didn't load.");
-  tokenClient = window.google.accounts.oauth2.initTokenClient({ client_id: clientId, scope: SCOPE, callback: () => {} });
-  if (!(await requestToken(false))) throw new Error('Sign-in was cancelled or failed.');
+  // Fast path: library already loaded, so the popup opens inside the user's click.
+  if (!isReady(clientId)) await preload(clientId);
+  const r = await requestToken(false);
+  if (!r.ok) throw new Error(r.error || 'Sign-in was cancelled or failed.');
   const list = await (await call('/users/me/calendarList')).json();
   const existing = (list.items || []).find((c) => c.summary === CAL_NAME);
   calendarId = existing ? existing.id : (await (await call('/calendars', { method: 'POST', body: JSON.stringify({ summary: CAL_NAME }) })).json()).id;

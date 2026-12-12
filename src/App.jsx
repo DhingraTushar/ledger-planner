@@ -180,7 +180,10 @@ function Shell({ session, onSignOut, theme, setTheme }) {
 
   // Google Calendar: pull remote changes every 2 minutes while connected.
   const [gcalPaused, setGcalPaused] = useState(() => gcal.needsReconnect() && !!s.googleClientId);
-  useEffect(() => { setGcalPaused(gcal.needsReconnect() && !!s.googleClientId); }, [s.googleClientId]);
+  useEffect(() => {
+    setGcalPaused(gcal.needsReconnect() && !!s.googleClientId);
+    if (gcal.needsReconnect() && s.googleClientId) gcal.preload(s.googleClientId).catch(() => {});
+  }, [s.googleClientId]);
   useEffect(() => {
     const t = setInterval(() => { if (gcal.isConnected()) act.calendarPull().catch(() => {}); }, 120000);
     return () => clearInterval(t);

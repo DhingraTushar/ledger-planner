@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Cloud, Bell, Database, Trash2, Calendar, Palette, LogOut, Download, Upload, RotateCcw, RefreshCw, Clock } from 'lucide-react';
 import { useKind, useSettings, saveSettings, useSyncStatus } from '../data/hooks.js';
 import { store } from '../data/store.js';
@@ -27,6 +27,8 @@ export default function SettingsView({ session, onSignOut, theme, setTheme }) {
   const [cloudUrl, setCloudUrl] = useState(cfg?.source === 'device' ? cfg.url : '');
   const [cloudKey, setCloudKey] = useState(cfg?.source === 'device' ? cfg.key : '');
   const trash = useMemo(() => store.trash().filter((r) => r.kind !== 'habitEntry'), [trashVer, status]);
+
+  useEffect(() => { if (s.googleClientId) gcal.preload(s.googleClientId).catch(() => {}); }, [s.googleClientId]);
 
   const updatePrefs = (p) => { const n = { ...prefs, ...p }; setPrefsState(n); notify.setPrefs(n); };
   const enableNotifications = async () => {
