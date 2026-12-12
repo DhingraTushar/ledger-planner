@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { store } from './data/store.js';
 import * as act from './data/actions.js';
-import { getSupabase, getCloudConfig } from './data/supabase.js';
+import { getSupabase, getCloudConfig, arrivedFromRecovery } from './data/supabase.js';
 import { useKind, useSettings, saveSettings, useSyncStatus } from './data/hooks.js';
 import { FeedbackHost, toast } from './components/feedback.jsx';
 import { ModalHost, openModal } from './components/modals.jsx';
@@ -18,7 +18,7 @@ import Wellbeing from './views/Wellbeing.jsx';
 import { RemindersView, BudgetView } from './views/Money.jsx';
 import { AchievementsView, ReportView } from './views/Progress.jsx';
 import SettingsView, { SyncText } from './views/Settings.jsx';
-import AuthScreen from './views/Auth.jsx';
+import AuthScreen, { NewPasswordScreen } from './views/Auth.jsx';
 import { setDarkPalette } from './lib/colors.js';
 import * as notify from './lib/notify.js';
 import * as gcal from './lib/gcal.js';
@@ -67,12 +67,13 @@ export default function App() {
   const [session, setSession] = useState(undefined); // undefined = checking
   const [localMode, setLocalMode] = useState(() => !cloud || localStorage.getItem('ledger-local-mode') === '1');
   const [ready, setReady] = useState(false);
+  const [recovery, setRecovery] = useState(arrivedFromRecovery);
   const [theme, setTheme] = useTheme();
 
   useEffect(() => {
     if (!sb) { setSession(null); return; }
     sb.auth.getSession().then(({ data }) => setSession(data.session || null));
-    const { data: sub } = sb.auth.onAuthStateChange((_e, s) => setSession(s || null));
+    const { data: sub } = sb.auth.onAuthStateChange((e, s) => { if (e === 'PASSWORD_RECOVERY') setRecovery(true); setSession(s || null); });
     return () => sub.subscription.unsubscribe();
   }, [sb]);
 
@@ -102,6 +103,7 @@ export default function App() {
   };
 
   if (session === undefined) return <Splash text="Starting…" />;
+  if (recovery && session) return <NewPasswordScreen sb={sb} onDone={() => { setRecovery(false); history.replaceState(null, '', location.pathname); }} />;
   if (!session && !localMode) return <AuthScreen sb={sb} onLocal={() => { localStorage.setItem('ledger-local-mode', '1'); setLocalMode(true); }} />;
   if (!ready) return <Splash text="Opening your planner…" />;
   return <Shell session={session} onSignOut={signOut} theme={theme} setTheme={setTheme} />;

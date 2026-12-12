@@ -9,7 +9,8 @@ import * as notify from '../lib/notify.js';
 import * as gcal from '../lib/gcal.js';
 import * as act from '../data/actions.js';
 import { exportCsv, exportBackup, importFile } from '../lib/exporters.js';
-import { getCloudConfig, saveCloudConfig, clearCloudConfig } from '../data/supabase.js';
+import { getCloudConfig, saveCloudConfig, clearCloudConfig, getSupabase } from '../data/supabase.js';
+import { PasswordForm } from './Auth.jsx';
 
 const KIND_LABEL = { task: 'Task', reminder: 'Reminder', expense: 'Expense', debt: 'Debt', subscription: 'Recurring expense', course: 'Course', exam: 'Exam', workout: 'Workout', sleep: 'Sleep', habit: 'Habit', habitEntry: 'Habit tick', checkin: 'Check-in', reflection: 'Reflection' };
 
@@ -22,6 +23,7 @@ export default function SettingsView({ session, onSignOut, theme, setTheme }) {
   const [gcalState, setGcalState] = useState(gcal.isConnected() ? 'connected' : gcal.needsReconnect() ? 'paused' : 'disconnected');
   const [gcalMsg, setGcalMsg] = useState('');
   const [trashVer, setTrashVer] = useState(0);
+  const [pwOpen, setPwOpen] = useState(false);
   const fileRef = useRef(null);
   const cfg = getCloudConfig();
   const [cloudUrl, setCloudUrl] = useState(cfg?.source === 'device' ? cfg.url : '');
@@ -78,7 +80,9 @@ export default function SettingsView({ session, onSignOut, theme, setTheme }) {
             <div className="action-row">
               <button className="btn" onClick={() => store.sync()}><RefreshCw size={15} />Sync now</button>
               <button className="btn ghost" onClick={onSignOut}><LogOut size={15} />Sign out</button>
+              <button className="btn ghost" onClick={() => setPwOpen((o) => !o)}>Change password</button>
             </div>
+            {pwOpen && <div className="pw-box"><PasswordForm sb={getSupabase()} onDone={() => setTimeout(() => setPwOpen(false), 1200)} /></div>}
           </div>
         ) : (
           <div className="settings-block">

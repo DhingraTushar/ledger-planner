@@ -4,6 +4,9 @@ import { createClient } from '@supabase/supabase-js';
 // pasted in-app (stored on this device) so a build without them still works.
 const LS_KEY = 'ledger-cloud-config';
 
+// Read before the client starts (it consumes the URL): did we arrive from a password-reset email?
+export const arrivedFromRecovery = typeof location !== 'undefined' && /type=recovery/.test(location.hash + location.search);
+
 export function getCloudConfig() {
   const envUrl = import.meta.env.VITE_SUPABASE_URL, envKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
   if (envUrl && envKey) return { url: envUrl, key: envKey, source: 'build' };
