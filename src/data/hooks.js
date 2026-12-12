@@ -47,7 +47,10 @@ export function useSettings() {
   const list = useKind('settings');
   return useMemo(() => {
     const s = list.find((x) => x.id === 'main') || {};
-    return { ...DEFAULT_SETTINGS, ...s };
+    const merged = { ...DEFAULT_SETTINGS, ...s };
+    // Built-in Google OAuth client (public identifier) unless the user set their own.
+    if (!merged.googleClientId) merged.googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
+    return merged;
   }, [list]);
 }
 export const saveSettings = (patch) => {
