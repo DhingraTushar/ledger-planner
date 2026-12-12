@@ -36,6 +36,11 @@ create policy "own rows" on public.records
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
+-- Newer Supabase projects don't grant table access automatically. Signed-in users need it;
+-- the policy above still limits each of them to their own rows. Strangers (anon) get nothing.
+grant select, insert, update, delete on public.records to authenticated;
+revoke all on public.records from anon;
+
 -- Live updates to your other open devices.
 do $$ begin
   alter publication supabase_realtime add table public.records;
