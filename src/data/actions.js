@@ -158,3 +158,28 @@ export function saveSplit({ title, total, date, category, payer, shares, note })
   toast(`Split “${title}” saved · ${pairs.length} entr${pairs.length === 1 ? 'y' : 'ies'}`, { undo: () => store.removeMany(pairs.map(([k, d]) => [k, d.id])) });
   void total; void note;
 }
+
+// ---------- Google Calendar ----------
+// Push every timed task/reminder, then pull changes made in Google. Safe to repeat.
+export async function calendarFullSync() {
+  for (const kind of ['task', 'reminder']) {
+    for (const it of store.all(kind).filter((x) => x.time)) {
+      const id = await gcal.pushItem(it, kind);
+      if (id && id !== it.gcalEventId) store.update(kind, it.id, (c) => ({ ...c, gcalEventId: id }));
+    }
+  }
+  await calendarPull();
+}
+export function calendarPull() {
+  return gcal.pull(({ kind, plannerId, fields, eventId }) => {
+    if ((kind === 'task' || kind === 'reminder') && plannerId) {
+      store.update(kind, plannerId, (c) => ({ ...c, title: fields.title, date: fields.date, time: fields.time, ...(kind === 'task' ? { estimatedMinutes: fields.estimatedMinutes } : {}), recurrence: fields.recurrence || c.recurrence }));
+    } else if (!store.all('reminder').some((r) => r.gcalEventId === eventId)) {
+      store.put('reminder', gcal.newReminderFromEvent(fields, eventId));
+    }
+  });
+}
+export async function calendarConnect(clientId) {
+  await gcal.connect(clientId.trim());
+  await calendarFullSync();
+}

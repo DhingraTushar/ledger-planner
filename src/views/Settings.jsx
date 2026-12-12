@@ -7,6 +7,7 @@ import { toast, confirmDialog } from '../components/feedback.jsx';
 import { openModal } from '../components/modals.jsx';
 import * as notify from '../lib/notify.js';
 import * as gcal from '../lib/gcal.js';
+import * as act from '../data/actions.js';
 import { exportCsv, exportBackup, importFile } from '../lib/exporters.js';
 import { getCloudConfig, saveCloudConfig, clearCloudConfig } from '../data/supabase.js';
 
@@ -18,7 +19,7 @@ export default function SettingsView({ session, onSignOut, theme, setTheme }) {
   const tasks = useKind('task'), reminders = useKind('reminder');
   const [prefs, setPrefsState] = useState(notify.getPrefs());
   const [perm, setPerm] = useState(notify.permission());
-  const [gcalState, setGcalState] = useState(gcal.isConnected() ? 'connected' : 'disconnected');
+  const [gcalState, setGcalState] = useState(gcal.isConnected() ? 'connected' : gcal.needsReconnect() ? 'paused' : 'disconnected');
   const [gcalMsg, setGcalMsg] = useState('');
   const [trashVer, setTrashVer] = useState(0);
   const fileRef = useRef(null);
@@ -36,29 +37,14 @@ export default function SettingsView({ session, onSignOut, theme, setTheme }) {
   };
 
   const connectCalendar = async () => {
-    let clientId = s.googleClientId;
-    if (!clientId) { toast('Paste your Google OAuth Client ID first.'); return; }
+    if (!s.googleClientId) { toast('Paste your Google OAuth Client ID first.'); return; }
     setGcalState('connecting'); setGcalMsg('');
-    try {
-      await gcal.connect(clientId.trim());
-      setGcalState('connected');
-      await syncCalendar();
-    } catch (e) { setGcalState('error'); setGcalMsg(e.message); }
+    try { await act.calendarConnect(s.googleClientId); setGcalState('connected'); setGcalMsg(`Last synced ${new Date().toLocaleTimeString()}`); }
+    catch (e) { setGcalState('error'); setGcalMsg(e.message); }
   };
   const syncCalendar = async () => {
     setGcalMsg('Syncing…');
-    try {
-      for (const t of tasks.filter((x) => x.time)) { const id = await gcal.pushItem(t, 'task'); if (id && id !== t.gcalEventId) store.update('task', t.id, (c) => ({ ...c, gcalEventId: id })); }
-      for (const r of reminders.filter((x) => x.time)) { const id = await gcal.pushItem(r, 'reminder'); if (id && id !== r.gcalEventId) store.update('reminder', r.id, (c) => ({ ...c, gcalEventId: id })); }
-      await gcal.pull(({ kind, plannerId, fields, eventId }) => {
-        if ((kind === 'task' || kind === 'reminder') && plannerId) {
-          store.update(kind, plannerId, (c) => ({ ...c, title: fields.title, date: fields.date, time: fields.time, ...(kind === 'task' ? { estimatedMinutes: fields.estimatedMinutes } : {}), recurrence: fields.recurrence || c.recurrence }));
-        } else if (!store.all('reminder').some((r) => r.gcalEventId === eventId)) {
-          store.put('reminder', gcal.newReminderFromEvent(fields, eventId));
-        }
-      });
-      setGcalMsg(`Last synced ${new Date().toLocaleTimeString()}`);
-    } catch (e) { setGcalMsg(e.message); }
+    try { await act.calendarFullSync(); setGcalMsg(`Last synced ${new Date().toLocaleTimeString()}`); } catch (e) { setGcalMsg(e.message); }
   };
 
   const onImport = async (e) => {
@@ -140,9 +126,10 @@ export default function SettingsView({ session, onSignOut, theme, setTheme }) {
           <div className="action-row bottom">
             {gcalState === 'connected'
               ? <><button className="btn" onClick={syncCalendar}><RefreshCw size={15} />Sync now</button><button className="btn ghost" onClick={() => { gcal.disconnect(); setGcalState('disconnected'); }}>Disconnect</button></>
-              : <button className="btn primary" disabled={gcalState === 'connecting'} onClick={connectCalendar}>{gcalState === 'connecting' ? 'Connecting…' : 'Connect Google Calendar'}</button>}
+              : <button className="btn primary" disabled={gcalState === 'connecting'} onClick={connectCalendar}>{gcalState === 'connecting' ? 'Connecting…' : gcalState === 'paused' ? 'Reconnect Google Calendar' : 'Connect Google Calendar'}</button>}
           </div>
         </div>
+        {gcalState === 'paused' && !gcalMsg && <p className="small urgent">Linked on this device. Google sign-ins expire when the page reloads, so click Reconnect to resume syncing.</p>}
         {gcalMsg && <p className={`small ${gcalState === 'error' ? 'danger' : 'muted'}`}>{gcalMsg}</p>}
       </Section>
 

@@ -17,6 +17,8 @@ const API = 'https://www.googleapis.com/calendar/v3';
 let token = null, tokenClient = null, calendarId = localStorage.getItem('ledger-gcal-id') || null;
 
 export const isConnected = () => !!(token && calendarId);
+// Linked earlier on this device but the sign-in token is gone (page reloaded): needs one click to resume.
+export const needsReconnect = () => !!calendarId && !token;
 
 function loadScript(src) {
   return new Promise((resolve, reject) => {

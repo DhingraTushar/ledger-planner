@@ -4,6 +4,7 @@ import {
   Settings as SettingsIcon, Plus, Search, MoreHorizontal, X,
 } from 'lucide-react';
 import { store } from './data/store.js';
+import * as act from './data/actions.js';
 import { getSupabase, getCloudConfig } from './data/supabase.js';
 import { useKind, useSettings, saveSettings, useSyncStatus } from './data/hooks.js';
 import { FeedbackHost, toast } from './components/feedback.jsx';
@@ -178,16 +179,16 @@ function Shell({ session, onSignOut, theme, setTheme }) {
   }, [hist, expenses, debts, exams, habits, habitEntries, s.monthlyBudget, waitingForCloud]);
 
   // Google Calendar: pull remote changes every 2 minutes while connected.
+  const [gcalPaused, setGcalPaused] = useState(() => gcal.needsReconnect() && !!s.googleClientId);
+  useEffect(() => { setGcalPaused(gcal.needsReconnect() && !!s.googleClientId); }, [s.googleClientId]);
   useEffect(() => {
-    const t = setInterval(() => {
-      if (!gcal.isConnected()) return;
-      gcal.pull(({ kind, plannerId, fields, eventId }) => {
-        if ((kind === 'task' || kind === 'reminder') && plannerId) store.update(kind, plannerId, (c) => ({ ...c, title: fields.title, date: fields.date, time: fields.time, recurrence: fields.recurrence || c.recurrence }));
-        else if (!store.all('reminder').some((r) => r.gcalEventId === eventId)) store.put('reminder', gcal.newReminderFromEvent(fields, eventId));
-      }).catch(() => {});
-    }, 120000);
+    const t = setInterval(() => { if (gcal.isConnected()) act.calendarPull().catch(() => {}); }, 120000);
     return () => clearInterval(t);
   }, []);
+  const reconnectCalendar = async () => {
+    try { await act.calendarConnect(s.googleClientId); setGcalPaused(false); toast('Google Calendar synced'); }
+    catch (e) { toast(`Google Calendar: ${e.message}`, { tone: 'error' }); }
+  };
 
   const props = { now, go };
   const page = {
@@ -217,6 +218,7 @@ function Shell({ session, onSignOut, theme, setTheme }) {
       <main className="main">
         {waitingForCloud && <div className="banner info">Downloading your planner from the cloud… you can browse, and edits will sync once it's done.</div>}
         {status.mode === 'cloud' && !status.online && <div className="banner offline no-print">You're offline. Changes are saved on this device and will sync when you reconnect.</div>}
+        {gcalPaused && view !== 'settings' && <div className="banner info no-print">Google Calendar sync is paused on this device. <button className="btn sm" onClick={reconnectCalendar}>Reconnect</button><button className="link-btn" onClick={() => setGcalPaused(false)}>Not now</button></div>}
         {page}
       </main>
 

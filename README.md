@@ -55,6 +55,7 @@ After deploying, update the **Site URL** in Supabase (step 2.6), and if you use 
 | **Windows** (Chrome or Edge) | Open your Ledger URL → install icon in the address bar (or ⋮ → *Install Ledger*). It gets a Start-menu entry and its own window. |
 | **Linux** (Chrome, Chromium, Edge, Brave) | Same as Windows. Firefox runs it fine as a website but can't install it. |
 | **iPad** (Safari) | Open the URL → Share → **Add to Home Screen**. Required for notifications on iPad. |
+| **Android** (Chrome) | Open the URL → ⋮ → **Add to Home screen** / **Install app**. Opens full-screen with the phone layout. |
 
 Updates install themselves: a new version loads the next time you open the app.
 
@@ -110,7 +111,10 @@ paste the result into a file named `old.json`, and import that.
 1. https://console.cloud.google.com → new project → **APIs & Services → Library** → enable **Google Calendar API**.
 2. **OAuth consent screen** → External → add yourself as a test user.
 3. **Credentials → Create credentials → OAuth client ID → Web application**, and add your Ledger URL(s) (and `http://localhost:5173`) under **Authorised JavaScript origins**.
+   For this deployment the origins are `https://dhingratushar.github.io` and `http://localhost:5173` (origins never include a path).
 4. Paste the Client ID in **Settings → Google Calendar sync** and connect. It's saved in your synced settings, so other devices only need to click Connect.
+
+Google sign-ins last about an hour and end when the page reloads; the app then shows a **Reconnect** banner, and one click resumes and re-syncs everything.
 
 Google will show “Google hasn't verified this app”. That's expected for a personal OAuth client: choose Advanced → continue, but only if the app name is the one you created.
 
