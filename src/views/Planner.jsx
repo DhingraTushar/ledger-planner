@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, Repeat, Search, ChevronDown, ChevronRight, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Repeat, Search, ChevronDown, ChevronRight, Pencil, Trash2, Tags } from 'lucide-react';
 import { useKind, useSettings } from '../data/hooks.js';
 import { Stepper, Section, Empty, Pills } from '../components/ui.jsx';
 import { DayTimeline, TaskRow, ReminderRow, sortOccurrences } from '../components/planner.jsx';
@@ -132,7 +132,10 @@ export function TasksView({ now }) {
     <div className="page">
       <header className="page-head">
         <div><h1>All tasks</h1><p className="page-sub">{oneOff.filter((t) => !t.completed).length} open · {series.length} repeating</p></div>
-        <button className="btn primary" onClick={() => openModal('task', { defaults: cat !== 'All' ? { category: cat } : {} })}><Plus size={15} />New task</button>
+        <div className="head-actions">
+          <button className="btn ghost" onClick={() => openModal('categories')}><Tags size={15} />Categories</button>
+          <button className="btn primary" onClick={() => openModal('task', { defaults: cat !== 'All' ? { category: cat } : {} })}><Plus size={15} />New task</button>
+        </div>
       </header>
       <div className="filter-bar">
         <div className="search-box"><Search size={15} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter tasks…" aria-label="Filter tasks" /></div>

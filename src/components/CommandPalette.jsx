@@ -41,6 +41,7 @@ export function CommandPalette({ open, onClose, go, views }) {
       store.all('exam').forEach((x) => { if (hit(x.title) || hit(x.syllabus)) push('Exams', x.title, fmtDate(x.date), () => openModal('exam', { initial: x })); });
       store.all('reflection').forEach((r) => { if (hit(r.goodText) || hit(r.improveText)) push('Reflections', `Week of ${fmtDate(r.weekStart)}`, (r.goodText || r.improveText || '').slice(0, 60), () => go('wellbeing')); });
       store.all('checkin').forEach((c) => { if (hit(c.note)) push('Journal', c.note.slice(0, 60), fmtDate(c.date), () => go('wellbeing')); });
+      store.all('note').forEach((n) => { if (!n.ref && hit(n.text)) push('Sticky notes', n.text.slice(0, 60), 'Sticky wall', () => go('notes')); });
       store.all('subscription').forEach((x) => { if (hit(x.name)) push('Recurring', x.name, `${x.amount}/${x.cadence}`, () => openModal('subscription', { initial: x })); });
     }
     return out;

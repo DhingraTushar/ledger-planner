@@ -6,6 +6,7 @@ import { freeIntervals } from '../lib/study.js';
 import { shade } from '../lib/colors.js';
 import * as act from '../data/actions.js';
 import { Pills } from './ui.jsx';
+import { useSettings } from '../data/hooks.js';
 
 export function DayTimeline({ date, occurrences, tasks, settings, now, catColor, compact }) {
   const a = settings.dayStartHour, b = settings.dayEndHour;
@@ -42,6 +43,26 @@ export function DayTimeline({ date, occurrences, tasks, settings, now, catColor,
   );
 }
 
+function CategoryPopover({ task, onClose }) {
+  const s = useSettings();
+  const [name, setName] = useState('');
+  const pick = (c) => { act.setCategory('task', task, c); onClose(); };
+  return (
+    <div className="popover cat-pop" onClick={(e) => e.stopPropagation()}>
+      <div className="small muted">Move to category</div>
+      <div className="cat-pop-list">
+        {s.categories.map((c) => (
+          <button key={c.name} className={`cat-pop-item ${c.name === task.category ? 'on' : ''}`} style={{ '--cc': shade(c.color) }} onClick={() => pick(c.name)}><i className="dot" />{c.name}</button>
+        ))}
+      </div>
+      <form className="inline-form" onSubmit={(e) => { e.preventDefault(); const n = act.addCategory('task', name); if (n) pick(n); }}>
+        <input placeholder="New category" value={name} onChange={(e) => setName(e.target.value)} aria-label="New category name" />
+        <button className="btn sm">Add</button>
+      </form>
+    </div>
+  );
+}
+
 function LogTimePopover({ onLog, onClose }) {
   const [v, setV] = useState('');
   return (
@@ -62,6 +83,7 @@ export function TaskRow({ occ, now, catColor, onEdit, showDate }) {
   const actual = occActual(t, date, now);
   const running = !!inst.timerStart;
   const [logOpen, setLogOpen] = useState(false);
+  const [catOpen, setCatOpen] = useState(false);
   const deadline = !t.recurrence && !inst.completed && t.time ? timeRemaining(parseDateTime(date, t.time), now) : null;
   const overdueDay = !t.recurrence && !inst.completed && date < todayStr();
   return (
@@ -74,7 +96,10 @@ export function TaskRow({ occ, now, catColor, onEdit, showDate }) {
           {t.title}
         </div>
         <div className="task-meta">
-          <span className="cat-chip"><i className="dot" />{t.category}</span>
+          <span className="pop-anchor left" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+            <button type="button" className="cat-chip as-btn" title="Change category" aria-label={`Category: ${t.category}. Change category`} onClick={() => setCatOpen((o) => !o)}><i className="dot" />{t.category}</button>
+            {catOpen && <><div className="pop-backdrop" onClick={() => setCatOpen(false)} /><CategoryPopover task={t} onClose={() => setCatOpen(false)} /></>}
+          </span>
           {showDate && <span>{parseDate(date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</span>}
           {t.time && <span className="mono">{fmtClock(t.time)}</span>}
           {t.recurrence && <span title={describeRecurrence(t.recurrence)}><Repeat size={11} /></span>}

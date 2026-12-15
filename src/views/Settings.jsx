@@ -12,7 +12,7 @@ import { exportCsv, exportBackup, importFile } from '../lib/exporters.js';
 import { getCloudConfig, saveCloudConfig, clearCloudConfig, getSupabase } from '../data/supabase.js';
 import { PasswordForm } from './Auth.jsx';
 
-const KIND_LABEL = { task: 'Task', reminder: 'Reminder', expense: 'Expense', debt: 'Debt', subscription: 'Recurring expense', course: 'Course', exam: 'Exam', workout: 'Workout', sleep: 'Sleep', habit: 'Habit', habitEntry: 'Habit tick', checkin: 'Check-in', reflection: 'Reflection' };
+const KIND_LABEL = { task: 'Task', reminder: 'Reminder', expense: 'Expense', debt: 'Debt', subscription: 'Recurring expense', course: 'Course', exam: 'Exam', workout: 'Workout', sleep: 'Sleep', habit: 'Habit', habitEntry: 'Habit tick', checkin: 'Check-in', reflection: 'Reflection', note: 'Sticky note' };
 
 export default function SettingsView({ session, onSignOut, theme, setTheme }) {
   const s = useSettings();
@@ -157,7 +157,7 @@ export default function SettingsView({ session, onSignOut, theme, setTheme }) {
         <p className="small muted">Deleted items stay here for 30 days.</p>
         {trash.slice(0, 60).map((r) => (
           <div key={r.key} className="log-row static">
-            <span>{r.data.title || r.data.name || r.data.person || r.data.note || r.data.date || r.id}</span>
+            <span>{r.data.title || r.data.name || r.data.person || r.data.note || r.data.text || (r.data.ref ? `Pin: ${KIND_LABEL[r.data.ref.kind] || ''}` : '') || r.data.date || r.id}</span>
             <span className="small muted">{KIND_LABEL[r.kind] || r.kind} · {new Date(r.deleted_at).toLocaleDateString()}</span>
             <button className="btn ghost sm" onClick={() => restore(r)}><RotateCcw size={13} />Restore</button>
           </div>

@@ -6,8 +6,9 @@ import { toast } from '../components/feedback.jsx';
 import { getInstance, withInstance } from '../lib/recurrence.js';
 import { todayStr, uid } from '../lib/date.js';
 import * as gcal from '../lib/gcal.js';
+import { nextPaletteColor } from '../lib/colors.js';
 
-const LABEL = { task: 'Task', reminder: 'Reminder', expense: 'Expense', debt: 'Debt', subscription: 'Subscription', course: 'Course', exam: 'Exam', workout: 'Workout', sleep: 'Sleep log', habit: 'Habit', reflection: 'Reflection' };
+const LABEL = { task: 'Task', reminder: 'Reminder', expense: 'Expense', debt: 'Debt', subscription: 'Subscription', course: 'Course', exam: 'Exam', workout: 'Workout', sleep: 'Sleep log', habit: 'Habit', reflection: 'Reflection', note: 'Sticky note' };
 
 async function syncToCalendar(kind, item) {
   if (!gcal.isConnected() || !item.time) return;
@@ -103,6 +104,23 @@ export function saveReflection(weekStart, good, improve) {
 }
 
 // ---------- categories ----------
+// Adds a category (task or expense) and returns its name, or null if it was empty or a duplicate.
+export function addCategory(type, name) {
+  const n = (name || '').trim();
+  if (!n) return null;
+  const listKey = type === 'task' ? 'categories' : 'expenseCategories';
+  const cur = { ...(store.get('settings', 'main') || {}) };
+  const list = cur[listKey] || [];
+  const existing = list.find((c) => c.name.toLowerCase() === n.toLowerCase());
+  if (existing) return existing.name;
+  saveSettings((s) => ({ [listKey]: [...s[listKey], { name: n, color: nextPaletteColor(s[listKey].map((c) => c.color)), [type === 'task' ? 'weeklyMinutes' : 'cap']: 0 }] }));
+  return n;
+}
+export function setCategory(kind, item, category) {
+  if (item.category === category) return;
+  store.put(kind, { ...item, category });
+  toast(`Moved “${item.title || item.note || item.name || 'item'}” to ${category}`, { undo: () => store.update(kind, item.id, (c) => ({ ...c, category: item.category })) });
+}
 export function renameCategory(type, oldName, newName) {
   newName = newName.trim();
   if (!newName || newName === oldName) return;
@@ -182,4 +200,27 @@ export function calendarPull() {
 export async function calendarConnect(clientId) {
   await gcal.connect(clientId.trim());
   await calendarFullSync();
+}
+
+// ---------- sticky notes ----------
+// A pinned item gets a note with a deterministic id, so pinning on two devices never duplicates it.
+export const pinId = (kind, id) => `pin_${kind}_${id}`;
+export const isPinned = (kind, id) => !!(id && store.get('note', pinId(kind, id)));
+const PIN_COLOR = { task: 'yellow', reminder: 'pink', expense: 'green', debt: 'green', subscription: 'green' };
+export function setPinned(kind, id, on) {
+  const nid = pinId(kind, id);
+  if (!on) { if (store.get('note', nid)) store.remove('note', nid); return; }
+  if (store.get('note', nid)) return;
+  if (store.records.has(`note:${nid}`)) store.restore('note', nid);
+  else store.put('note', { id: nid, ref: { kind, id }, color: PIN_COLOR[kind] || 'yellow', order: Date.now(), done: false });
+}
+export function togglePin(kind, item) {
+  const on = !isPinned(kind, item.id);
+  setPinned(kind, item.id, on);
+  toast(on ? 'Pinned to the sticky wall' : 'Removed from the sticky wall', { undo: () => setPinned(kind, item.id, !on) });
+}
+export function addNote(text = '') {
+  const id = uid();
+  store.put('note', { id, text, color: 'yellow', order: Date.now(), done: false });
+  return id;
 }

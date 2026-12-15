@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Trash2, Plus, Sparkles, X } from 'lucide-react';
+import { Trash2, Plus, Sparkles, X, StickyNote } from 'lucide-react';
 import { Modal, Field, Pills } from './ui.jsx';
 import { RecurrenceEditor } from './planner.jsx';
 import { useSettings, useKind, saveSettings } from '../data/hooks.js';
@@ -35,6 +35,30 @@ const Footer = ({ onDelete, onClose, onSave, saveLabel = 'Save', disabled }) => 
 );
 const Form = ({ onSubmit, children }) => <form id="modal-form" onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>{children}</form>;
 
+// Category pills plus an inline "+ New" that creates the category and selects it.
+function CategoryPicker({ type, value, onChange }) {
+  const s = useSettings();
+  const list = type === 'task' ? s.categories : s.expenseCategories;
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState('');
+  const commit = () => { const n = act.addCategory(type, name); if (n) onChange(n); setName(''); setAdding(false); };
+  return (
+    <div className="cat-picker">
+      <Pills options={list.map((c) => c.name)} value={value} onChange={onChange} colorOf={(n) => list.find((c) => c.name === n)?.color} />
+      {adding
+        ? <input className="pill-input" autoFocus value={name} placeholder="New category" aria-label="New category name" onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') { e.stopPropagation(); setAdding(false); } }} onBlur={commit} />
+        : <button type="button" className="pill ghost-pill" onClick={() => setAdding(true)}><Plus size={13} />New</button>}
+    </div>
+  );
+}
+
+// "Pin to sticky wall" checkbox; the pin is written when the form is saved.
+const usePin = (kind, id) => useState(() => act.isPinned(kind, id));
+const PinCheck = ({ value, onChange }) => (
+  <label className="check-line pin-check"><input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} /> <StickyNote size={14} /> Pin to sticky wall</label>
+);
+
 // ---------- tasks ----------
 function TaskModal({ initial, defaults, onClose }) {
   const s = useSettings();
@@ -43,10 +67,13 @@ function TaskModal({ initial, defaults, onClose }) {
     ...defaults, ...initial,
   }));
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v?.target ? v.target.value : v }));
+  const [pin, setPin] = usePin('task', f.id);
   const valid = f.title.trim() && (!f.recurrence || f.recurrence.freq !== 'weekly' || f.recurrence.days.length);
   const save = () => {
     if (!valid) return;
-    act.saveItem('task', { instances: {}, actualMinutes: 0, completed: false, timerStart: null, ...f, id: f.id || uid(), title: f.title.trim(), estimatedMinutes: Number(f.estimatedMinutes) || 0 });
+    const id = f.id || uid();
+    act.saveItem('task', { instances: {}, actualMinutes: 0, completed: false, timerStart: null, ...f, id, title: f.title.trim(), estimatedMinutes: Number(f.estimatedMinutes) || 0 });
+    act.setPinned('task', id, pin);
     onClose();
   };
   const del = async () => {
@@ -57,7 +84,7 @@ function TaskModal({ initial, defaults, onClose }) {
     <Modal title={initial?.id ? 'Edit task' : 'New task'} onClose={onClose} footer={<Footer onClose={onClose} onDelete={initial?.id && del} disabled={!valid} />}>
       <Form onSubmit={save}>
         <Field label="Title"><input value={f.title} onChange={set('title')} placeholder="What needs doing?" autoFocus /></Field>
-        <Field label="Category"><Pills options={s.categories.map((c) => c.name)} value={f.category} onChange={set('category')} colorOf={(n) => s.categories.find((c) => c.name === n)?.color} /></Field>
+        <Field label="Category"><CategoryPicker type="task" value={f.category} onChange={set('category')} /></Field>
         <Field label="Priority"><Pills options={['High', 'Medium', 'Low']} value={f.priority} onChange={set('priority')} /></Field>
         <Field label="Repeats"><RecurrenceEditor value={f.recurrence} onChange={set('recurrence')} startDate={f.date} /></Field>
         <div className="grid-3">
@@ -66,6 +93,7 @@ function TaskModal({ initial, defaults, onClose }) {
           <Field label={f.time ? 'Duration (min)' : 'Est. minutes'}><input type="number" min="0" step="5" value={f.estimatedMinutes} onChange={set('estimatedMinutes')} /></Field>
         </div>
         <Field label="Notes" hint="optional"><textarea rows={2} value={f.notes || ''} onChange={set('notes')} /></Field>
+        <PinCheck value={pin} onChange={setPin} />
       </Form>
     </Modal>
   );
@@ -74,8 +102,9 @@ function TaskModal({ initial, defaults, onClose }) {
 function ReminderModal({ initial, onClose }) {
   const [f, setF] = useState(() => ({ title: '', note: '', date: todayStr(), time: '', recurrence: null, ...initial }));
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v?.target ? v.target.value : v }));
+  const [pin, setPin] = usePin('reminder', f.id);
   const valid = f.title.trim() && (!f.recurrence || f.recurrence.freq !== 'weekly' || f.recurrence.days.length);
-  const save = () => { if (!valid) return; act.saveItem('reminder', { instances: {}, completed: false, ...f, id: f.id || uid(), title: f.title.trim() }); onClose(); };
+  const save = () => { if (!valid) return; const id = f.id || uid(); act.saveItem('reminder', { instances: {}, completed: false, ...f, id, title: f.title.trim() }); act.setPinned('reminder', id, pin); onClose(); };
   return (
     <Modal title={initial?.id ? 'Edit reminder' : 'New reminder'} onClose={onClose} footer={<Footer onClose={onClose} onDelete={initial?.id && (() => { act.deleteItem('reminder', initial); onClose(); })} disabled={!valid} />}>
       <Form onSubmit={save}>
@@ -86,6 +115,7 @@ function ReminderModal({ initial, onClose }) {
           <Field label="Time" hint="optional"><input type="time" value={f.time} onChange={set('time')} /></Field>
         </div>
         <Field label="Repeats"><RecurrenceEditor value={f.recurrence} onChange={set('recurrence')} startDate={f.date} /></Field>
+        <PinCheck value={pin} onChange={setPin} />
       </Form>
     </Modal>
   );
@@ -96,17 +126,19 @@ function ExpenseModal({ initial, onClose }) {
   const s = useSettings();
   const [f, setF] = useState(() => ({ amount: '', category: s.expenseCategories[0]?.name, note: '', date: todayStr(), ...initial }));
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v?.target ? v.target.value : v }));
+  const [pin, setPin] = usePin('expense', f.id);
   const valid = Number(f.amount) > 0;
-  const save = () => { if (!valid) return; act.saveItem('expense', { ...f, id: f.id || uid(), amount: Number(f.amount) }); onClose(); };
+  const save = () => { if (!valid) return; const id = f.id || uid(); act.saveItem('expense', { ...f, id, amount: Number(f.amount) }); act.setPinned('expense', id, pin); onClose(); };
   return (
     <Modal title={initial?.id ? 'Edit expense' : 'Log expense'} onClose={onClose} footer={<Footer onClose={onClose} onDelete={initial?.id && (() => { act.deleteItem('expense', initial); onClose(); })} disabled={!valid} />}>
       <Form onSubmit={save}>
         <Field label={`Amount (${s.currencySymbol})`}><input type="number" inputMode="decimal" min="0" step="any" value={f.amount} onChange={set('amount')} autoFocus /></Field>
-        <Field label="Category"><Pills options={s.expenseCategories.map((c) => c.name)} value={f.category} onChange={set('category')} colorOf={(n) => s.expenseCategories.find((c) => c.name === n)?.color} /></Field>
+        <Field label="Category"><CategoryPicker type="expense" value={f.category} onChange={set('category')} /></Field>
         <div className="grid-2">
           <Field label="Note" hint="optional"><input value={f.note} onChange={set('note')} placeholder="Lunch at canteen" /></Field>
           <Field label="Date"><input type="date" value={f.date} onChange={set('date')} /></Field>
         </div>
+        <PinCheck value={pin} onChange={setPin} />
       </Form>
     </Modal>
   );
@@ -117,8 +149,9 @@ function DebtModal({ initial, onClose }) {
   const people = [...new Set(useKind('debt').map((d) => d.person))];
   const [f, setF] = useState(() => ({ person: '', amount: '', direction: 'i_owe', note: '', date: todayStr(), settled: false, ...initial }));
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v?.target ? v.target.value : v }));
+  const [pin, setPin] = usePin('debt', f.id);
   const valid = f.person.trim() && Number(f.amount) > 0;
-  const save = () => { if (!valid) return; act.saveItem('debt', { ...f, id: f.id || uid(), person: f.person.trim(), amount: Number(f.amount) }); onClose(); };
+  const save = () => { if (!valid) return; const id = f.id || uid(); act.saveItem('debt', { ...f, id, person: f.person.trim(), amount: Number(f.amount) }); act.setPinned('debt', id, pin); onClose(); };
   return (
     <Modal title={initial?.id ? 'Edit debt' : 'Add debt'} onClose={onClose} footer={<Footer onClose={onClose} onDelete={initial?.id && (() => { act.deleteItem('debt', initial); onClose(); })} disabled={!valid} />}>
       <Form onSubmit={save}>
@@ -131,6 +164,7 @@ function DebtModal({ initial, onClose }) {
           <Field label="Note" hint="optional"><input value={f.note} onChange={set('note')} /></Field>
           <Field label="Date"><input type="date" value={f.date} onChange={set('date')} /></Field>
         </div>
+        <PinCheck value={pin} onChange={setPin} />
       </Form>
     </Modal>
   );
@@ -199,8 +233,9 @@ function SubscriptionModal({ initial, onClose }) {
   const s = useSettings();
   const [f, setF] = useState(() => ({ name: '', amount: '', category: s.expenseCategories.find((c) => c.name === 'Subscriptions')?.name || s.expenseCategories[0]?.name, cadence: 'monthly', startDate: todayStr(), endDate: '', active: true, ...initial }));
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v?.target ? v.target.value : v }));
+  const [pin, setPin] = usePin('subscription', f.id);
   const valid = f.name.trim() && Number(f.amount) > 0;
-  const save = () => { if (!valid) return; act.saveItem('subscription', { ...f, id: f.id || uid(), name: f.name.trim(), amount: Number(f.amount), endDate: f.endDate || null }); onClose(); };
+  const save = () => { if (!valid) return; const id = f.id || uid(); act.saveItem('subscription', { ...f, id, name: f.name.trim(), amount: Number(f.amount), endDate: f.endDate || null }); act.setPinned('subscription', id, pin); onClose(); };
   return (
     <Modal title={initial?.id ? 'Edit recurring expense' : 'New recurring expense'} onClose={onClose} footer={<Footer onClose={onClose} onDelete={initial?.id && (() => { act.deleteItem('subscription', initial); onClose(); })} disabled={!valid} />}>
       <Form onSubmit={save}>
@@ -209,12 +244,13 @@ function SubscriptionModal({ initial, onClose }) {
           <Field label={`Amount (${s.currencySymbol})`}><input type="number" inputMode="decimal" min="0" step="any" value={f.amount} onChange={set('amount')} /></Field>
         </div>
         <Field label="Charged"><Pills options={[{ value: 'weekly', label: 'Weekly' }, { value: 'monthly', label: 'Monthly' }, { value: 'yearly', label: 'Yearly' }]} value={f.cadence} onChange={set('cadence')} /></Field>
-        <Field label="Category"><Pills options={s.expenseCategories.map((c) => c.name)} value={f.category} onChange={set('category')} colorOf={(n) => s.expenseCategories.find((c) => c.name === n)?.color} /></Field>
+        <Field label="Category"><CategoryPicker type="expense" value={f.category} onChange={set('category')} /></Field>
         <div className="grid-2">
           <Field label="First charge"><input type="date" value={f.startDate} onChange={set('startDate')} /></Field>
           <Field label="Ends" hint="optional"><input type="date" value={f.endDate || ''} onChange={set('endDate')} /></Field>
         </div>
         <label className="check-line"><input type="checkbox" checked={f.active !== false} onChange={(e) => set('active')(e.target.checked)} /> Active (logs an expense automatically on each due date)</label>
+        <PinCheck value={pin} onChange={setPin} />
       </Form>
     </Modal>
   );
@@ -316,7 +352,7 @@ function ExamModal({ initial, onClose }) {
           <Field label="Time" hint="optional"><input type="time" value={f.time} onChange={set('time')} /></Field>
           <Field label="Prep target (h)"><input type="number" min="0" step="0.5" value={f.prepHours} onChange={set('prepHours')} /></Field>
         </div>
-        {!course?.linkedCategory && <Field label="Study category"><Pills options={s.categories.map((c) => c.name)} value={f.category} onChange={set('category')} colorOf={(n) => s.categories.find((c) => c.name === n)?.color} /></Field>}
+        {!course?.linkedCategory && <Field label="Study category"><CategoryPicker type="task" value={f.category} onChange={set('category')} /></Field>}
         <Field label="Venue" hint="optional"><input value={f.venue} onChange={set('venue')} placeholder="LH 101" /></Field>
         <Field label="Syllabus / notes" hint="optional"><textarea rows={3} value={f.syllabus} onChange={set('syllabus')} /></Field>
       </Form>
@@ -414,7 +450,7 @@ function CategoryList({ type, list, valueKey, valueLabel, settings }) {
   const add = () => {
     const n = name.trim(); if (!n) return;
     if (list.some((c) => c.name.toLowerCase() === n.toLowerCase())) { toast('That category already exists.'); return; }
-    saveSettings((cur) => ({ [listKey]: [...cur[listKey], { name: n, color: nextPaletteColor(cur[listKey].map((c) => c.color)), [valueKey]: 0 }] }));
+    act.addCategory(type, n);
     setName('');
   };
   return (
@@ -440,7 +476,7 @@ function CategoriesModal({ onClose }) {
   const s = useSettings();
   return (
     <Modal title="Task categories & weekly time budgets" onClose={onClose} wide footer={<button className="btn primary" onClick={onClose}>Done</button>}>
-      <p className="small muted">Rename by editing a name. Deleting a category moves its tasks to the first remaining one (with Undo).</p>
+      <p className="small muted">Add a category at the bottom. Rename one by editing its name. Deleting a category moves its tasks to the first remaining one (with Undo).</p>
       <CategoryList type="task" list={s.categories} valueKey="weeklyMinutes" valueLabel="h / week" settings={s} />
     </Modal>
   );
