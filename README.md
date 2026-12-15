@@ -48,6 +48,20 @@ Any static host works. Three free options:
 
 After deploying, update the **Site URL** in Supabase (step 2.6), and if you use Google Calendar sync, add the new URL as an authorised JavaScript origin in Google Cloud.
 
+## Letting friends use it with their own database
+
+Anyone can use the hosted site with **their own free Supabase project**, so their data never touches yours:
+on the sign-in screen they press **Use your own database instead** and follow the four steps shown
+(create a project, run the setup SQL with the Copy button, set the Site URL, paste the Project URL and
+publishable key). The app checks the details before switching, then they press **Create account**.
+The choice is saved per device; **Settings → Switch to the shared Ledger** undoes it.
+
+Alternatively, invite them to the shared database (Supabase → Authentication → Users → Invite user).
+Their records are private to their account in the app, but the database owner can see them in Supabase.
+
+Google Calendar sync on the hosted site uses the owner's Google client, so a friend's Gmail must be added as a
+test user there, or they paste their own OAuth Client ID in Settings (with this site's address as an origin).
+
 ## 4. Install it as an app
 
 | Device | How |

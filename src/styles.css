@@ -577,3 +577,13 @@ details summary { cursor: pointer; color: var(--ink-soft); margin: 6px 0; }
 @media (max-width: 420px) { .focus-overlay .focus-time { font-size: 56px; } .focus-time { font-size: 44px; } }
 @media (prefers-reduced-motion: reduce) { .ring-fill { transition: none; } }
 @media print { .focus-overlay, .focus-pill { display: none; } }
+
+/* ---------- own database setup ---------- */
+.own-db { display: flex; flex-direction: column; gap: 8px; }
+.own-db h3 { font-size: 18px; }
+.own-steps { margin: 4px 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+.own-steps li { line-height: 1.5; }
+.own-steps .btn { margin: 4px 4px 0 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.own-steps a { color: var(--series-1); }
+.own-db-link { margin-top: 6px; display: inline-flex; align-items: center; gap: 6px; }
+.own-db-active { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--good) 8%, var(--card)); border: 1px solid color-mix(in srgb, var(--good) 35%, var(--line)); margin-bottom: 8px; }

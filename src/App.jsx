@@ -98,12 +98,13 @@ export default function App() {
 
   const signOut = async () => {
     if (session && sb) {
-      if (store.outbox.size && !(await import('./components/feedback.jsx').then((m) => m.confirmDialog({ title: 'Sign out with unsynced changes?', message: `${store.outbox.size} change(s) haven't reached the cloud yet. They stay on this device and sync next time you sign in here.`, confirmLabel: 'Sign out' })))) return;
+      if (store.outbox.size && !(await import('./components/feedback.jsx').then((m) => m.confirmDialog({ title: 'Sign out with unsynced changes?', message: `${store.outbox.size} change(s) haven't reached the cloud yet. They stay on this device and sync next time you sign in here.`, confirmLabel: 'Sign out' })))) return false;
       await sb.auth.signOut();
     }
     localStorage.removeItem('ledger-local-mode');
     setLocalMode(false);
     store.close();
+    return true;
   };
 
   if (session === undefined) return <Splash text="Starting…" />;

@@ -9,7 +9,7 @@ import * as notify from '../lib/notify.js';
 import * as gcal from '../lib/gcal.js';
 import * as act from '../data/actions.js';
 import { exportCsv, exportBackup, importFile } from '../lib/exporters.js';
-import { getCloudConfig, saveCloudConfig, clearCloudConfig, getSupabase } from '../data/supabase.js';
+import { getCloudConfig, saveCloudConfig, clearCloudConfig, getSupabase, hasBuiltInCloud, cloudHost } from '../data/supabase.js';
 import { PasswordForm } from './Auth.jsx';
 
 const KIND_LABEL = { task: 'Task', reminder: 'Reminder', expense: 'Expense', debt: 'Debt', subscription: 'Recurring expense', course: 'Course', exam: 'Exam', workout: 'Workout', sleep: 'Sleep', habit: 'Habit', habitEntry: 'Habit tick', checkin: 'Check-in', reflection: 'Reflection', note: 'Sticky note' };
@@ -77,10 +77,12 @@ export default function SettingsView({ session, onSignOut, theme, setTheme }) {
           <div className="settings-block">
             <p>Signed in as <b>{session.user.email}</b>. Your planner is saved to the cloud and kept on this device, so it works offline and syncs when you're back online.</p>
             <p className="small">Status: <SyncText status={status} /></p>
+            <p className="small muted">Database: {cfg?.source === 'device' && hasBuiltInCloud() ? <>your own Supabase project (<span className="mono">{cloudHost(cfg)}</span>). Only you can see this data.</> : <>the shared Ledger database (<span className="mono">{cloudHost(cfg)}</span>). Your records are visible only to your account in the app, though the database owner can see them in Supabase.</>}</p>
             <div className="action-row">
               <button className="btn" onClick={() => store.sync()}><RefreshCw size={15} />Sync now</button>
               <button className="btn ghost" onClick={onSignOut}><LogOut size={15} />Sign out</button>
               <button className="btn ghost" onClick={() => setPwOpen((o) => !o)}>Change password</button>
+              {cfg?.source === 'device' && hasBuiltInCloud() && <button className="btn ghost" onClick={async () => { if (await onSignOut()) { clearCloudConfig(); location.reload(); } }}>Switch to the shared Ledger</button>}
             </div>
             {pwOpen && <div className="pw-box"><PasswordForm sb={getSupabase()} onDone={() => setTimeout(() => setPwOpen(false), 1200)} /></div>}
           </div>
