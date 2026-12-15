@@ -61,6 +61,7 @@ function stopAll() {
   });
 }
 export function startTimer(task, date) {
+  window.dispatchEvent(new Event('ledger-row-timer')); // pauses a running focus timer
   stopAll();
   const fresh = store.get('task', task.id);
   store.put('task', withInstance(fresh, date, { timerStart: Date.now() }));

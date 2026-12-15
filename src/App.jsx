@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   LayoutDashboard, CalendarDays, CalendarRange, ListChecks, GraduationCap, HeartPulse, Bell, Wallet, Trophy, FileText,
-  Settings as SettingsIcon, StickyNote, Plus, Search, MoreHorizontal, X,
+  Settings as SettingsIcon, StickyNote, Timer, Plus, Search, MoreHorizontal, X,
 } from 'lucide-react';
 import { store } from './data/store.js';
 import * as act from './data/actions.js';
@@ -19,6 +19,7 @@ import { RemindersView, BudgetView } from './views/Money.jsx';
 import { AchievementsView, ReportView } from './views/Progress.jsx';
 import SettingsView, { SyncText } from './views/Settings.jsx';
 import NotesView from './views/Notes.jsx';
+import FocusView, { FocusLayer } from './views/Focus.jsx';
 import AuthScreen, { NewPasswordScreen } from './views/Auth.jsx';
 import { setDarkPalette } from './lib/colors.js';
 import * as notify from './lib/notify.js';
@@ -40,6 +41,7 @@ const VIEWS = [
   { id: 'achievements', label: 'Achievements', icon: Trophy },
   { id: 'report', label: 'Report', icon: FileText },
   { id: 'notes', label: 'Sticky wall', icon: StickyNote },
+  { id: 'focus', label: 'Focus timer', icon: Timer },
   { id: 'settings', label: 'Settings', icon: SettingsIcon },
 ];
 const MOBILE_TABS = ['dashboard', 'week', 'tasks', 'budget'];
@@ -201,7 +203,7 @@ function Shell({ session, onSignOut, theme, setTheme }) {
   const page = {
     dashboard: <Dashboard {...props} />, week: <WeekView {...props} />, month: <MonthView {...props} />, tasks: <TasksView {...props} />,
     grades: <Grades {...props} />, wellbeing: <Wellbeing {...props} />, reminders: <RemindersView {...props} />, budget: <BudgetView {...props} />,
-    achievements: <AchievementsView {...props} />, report: <ReportView {...props} />, notes: <NotesView {...props} />,
+    achievements: <AchievementsView {...props} />, report: <ReportView {...props} />, notes: <NotesView {...props} />, focus: <FocusView {...props} />,
     settings: <SettingsView session={session} onSignOut={onSignOut} theme={theme} setTheme={setTheme} />,
   }[view];
   const primaryAction = view === 'budget' ? ['expense', 'Log expense'] : view === 'reminders' ? ['reminder', 'Add reminder'] : view === 'grades' ? ['course', 'Add course'] : view === 'wellbeing' ? ['workout', 'Log workout'] : ['task', 'New task'];
@@ -247,6 +249,7 @@ function Shell({ session, onSignOut, theme, setTheme }) {
       )}
 
       <CommandPalette open={palette} onClose={() => setPalette(false)} go={go} views={VIEWS} />
+      <FocusLayer go={go} view={view} />
       <ModalHost />
       <FeedbackHost />
     </div>

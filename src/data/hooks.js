@@ -27,6 +27,7 @@ export const DEFAULT_SETTINGS = {
   dayEndHour: 23,
   gradeScale: 'iitb',
   attendanceThreshold: 80,
+  focus: { focus: 25, short: 5, long: 15, longEvery: 4 },
   longestStreak: 0,
   onboarded: false,
 };

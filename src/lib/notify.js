@@ -24,6 +24,11 @@ async function show(title, body, tag) {
     if (reg) await reg.showNotification(title, opts); else new Notification(title, opts);
   } catch (e) { console.warn('Notification failed', e); }
 }
+// For the focus timer: shown whenever the browser allows notifications, even if Ledger's
+// own reminders are switched off on this device.
+export const showAlert = (title, body, tag) => { if (permission() === 'granted') show(title, body, tag); };
+// While a focus session runs in focus mode, Ledger holds its alerts.
+const focusQuiet = () => { try { const f = JSON.parse(localStorage.getItem('ledger-focus') || 'null'); return !!(f && f.running && f.phase === 'focus' && f.focusMode); } catch { return false; } };
 export const testNotification = () => show('Ledger notifications are on', 'You will be alerted here about upcoming items.', 'test');
 
 function sentSet() {
@@ -33,7 +38,7 @@ function sentSet() {
 // Called every ~30s with current data.
 export function tick({ tasks, reminders, exams, checkins, now = Date.now() }) {
   const prefs = getPrefs();
-  if (!prefs.enabled || permission() !== 'granted') return;
+  if (!prefs.enabled || permission() !== 'granted' || focusQuiet()) return;
   const sent = sentSet();
   const today = toDateStr(new Date(now));
   const window = 15 * 60000; // don't fire alerts more than 15 min late (e.g. after the laptop wakes)

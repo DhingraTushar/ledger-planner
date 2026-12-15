@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Play, Pause, Check, Clock, Trash2, Repeat, Flag, SkipForward, Bell, GraduationCap } from 'lucide-react';
+import { Play, Pause, Check, Clock, Trash2, Repeat, Flag, SkipForward, Bell, GraduationCap, Timer } from 'lucide-react';
+import * as focus from '../lib/focus.js';
 import { getInstance, occActual, describeRecurrence } from '../lib/recurrence.js';
 import { fmtMinutes, fmtClock, minutesOf, parseDateTime, timeRemaining, todayStr, DOW_SHORT, DAY_LETTERS, pad, parseDate } from '../lib/date.js';
 import { freeIntervals } from '../lib/study.js';
@@ -112,6 +113,7 @@ export function TaskRow({ occ, now, catColor, onEdit, showDate }) {
         {!inst.completed && (running
           ? <button className="icon-btn active" aria-label="Pause timer" onClick={() => act.stopTimer(t, date)}><Pause size={16} /></button>
           : <button className="icon-btn" aria-label="Start timer" onClick={() => act.startTimer(t, date)}><Play size={16} /></button>)}
+        {!inst.completed && <button className="icon-btn" aria-label="Focus timer for this task" title="Focus timer (Pomodoro / timer)" onClick={() => { focus.prepare(t.id, date); location.hash = 'focus'; }}><Timer size={16} /></button>}
         <div className="pop-anchor">
           <button className="icon-btn" aria-label="Log time" onClick={() => setLogOpen((o) => !o)}><Clock size={16} /></button>
           {logOpen && <><div className="pop-backdrop" onClick={() => setLogOpen(false)} /><LogTimePopover onLog={(m) => act.logMinutes(t, date, m)} onClose={() => setLogOpen(false)} /></>}
